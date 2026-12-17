@@ -1,31 +1,31 @@
-# Kiến trúc của `animation`
+# Architecture of `animation`
 
-Tài liệu này dành cho người muốn hiểu repo ở mức tổng thể, không cần đọc code trước. Đọc khoảng 10 phút.
+This document is for a reader who wants to understand the repository as a whole. You do not need to read the code first. It takes about 10 minutes.
 
-`animation` nhận một **chủ đề** và cho ra một **video dọc dài tối đa 3 phút** giải thích chủ đề đó, có giọng đọc và phụ đề, theo phong cách [KodeKloud Shorts](style/kodekloud-shorts.md).
+`animation` takes a **topic** and makes a **vertical video of 3 minutes or less** that explains the topic. The video has a voice and subtitles. It follows the style of [KodeKloud Shorts](style/kodekloud-shorts.md).
 
-Ý tưởng chính gói trong một câu: **model viết kịch bản, vẽ hình và viết code Manim, còn chương trình chạy code đó, đo kết quả và bắt model sửa.**
+The main idea in one sentence: **the model writes the script, draws the diagrams, and writes the Manim code. The program runs that code, measures the result, and makes the model fix it.**
 
-## 1. Hành trình của một video
+## 1. The path of one video
 
-Bạn gọi hai pipeline từ script của mình (không có CLI, ví dụ trong [README](../README.md)). Giữa hai bước là chỗ để bạn đọc và sửa kịch bản.
+You call two pipelines from your own script. There is no CLI. See the example in the [README](../README.md). Between the two steps, you can read and edit the script.
 
 ```mermaid
 flowchart TD
-    topic(["Chủ đề: Speculative decoding"])
+    topic(["Topic: Speculative decoding"])
 
-    subgraph c1["Bước 1: script_pipeline.write"]
-        write["Viết kịch bản"]
+    subgraph c1["Step 1: script_pipeline.write"]
+        write["Write the script"]
     end
 
-    review{{"Bạn đọc script.md, sửa script.yaml nếu cần"}}
+    review{{"You read script.md and edit script.yaml if necessary"}}
 
-    subgraph c2["Bước 2: build_pipeline.build"]
+    subgraph c2["Step 2: build_pipeline.build"]
         direction TB
-        voice["Đọc từng câu thành tiếng"]
-        draw["Vẽ sơ đồ SVG cho cảnh cần hình"]
-        scene["Dựng từng cảnh"]
-        join["Ghép các cảnh, render cả video"]
+        voice["Speak each sentence"]
+        draw["Draw an SVG diagram for each scene that needs one"]
+        scene["Build each scene"]
+        join["Join the scenes and render the full video"]
         voice --> draw --> scene --> join
     end
 
@@ -35,17 +35,17 @@ flowchart TD
     join --> out
 ```
 
-Muốn bỏ qua bước duyệt thì gọi hai pipeline liền nhau.
+To skip the review, call the two pipelines one after the other.
 
-Có ba từ sẽ gặp suốt tài liệu:
+This document uses three terms:
 
-| Từ | Nghĩa |
+| Term | Meaning |
 |---|---|
-| **Scene** (cảnh) | Một ý trọn vẹn, ví dụ "kiểm tra bản nháp". Là đơn vị được viết và viết lại |
-| **Beat** | Một câu đọc kèm điều xảy ra trên màn trong lúc đọc câu đó. Một scene gồm vài beat |
-| **Run** | Một thư mục trong `runs/`, chứa mọi thứ của một video |
+| **Scene** | One complete idea, for example "check the draft". The system writes and rewrites one scene at a time |
+| **Beat** | One spoken sentence and the events on the screen during that sentence. A scene has some beats |
+| **Run** | A folder in `runs/` that contains all the files of one video |
 
-Một đoạn kịch bản thật:
+A part of a real script. The videos are in Vietnamese:
 
 ```yaml
 - id: kiem_tra_ban_nhap            # scene
@@ -55,39 +55,39 @@ Một đoạn kịch bản thật:
     on_screen: Từ màn trống, khối xanh dương hiện lên; cả dãy ô kem A, B, X trượt vào khối cùng lúc.
 ```
 
-Giọng đọc được tạo **trước** khi viết cảnh. Độ dài thật của câu đọc quyết định mỗi beat kéo dài bao lâu, nên hình khớp với tiếng.
+The system makes the voice **before** it writes the scenes. The real length of each sentence sets the length of its beat. Thus the pictures agree with the sound.
 
-## 2. Ai làm việc gì
+## 2. Who does which work
 
-Có ba agent (dùng OpenAI Agents SDK, gọi Azure OpenAI). Chúng không nói chuyện với nhau. `pipeline` gọi run service của từng agent và chuyển kết quả sang bước sau.
+There are three agents. They use the OpenAI Agents SDK and call Azure OpenAI. The agents do not talk to each other. `pipeline` calls the run service of each agent and gives the result to the next step.
 
 ```mermaid
 flowchart LR
-    pipeline["pipeline: điều phối"]
+    pipeline["pipeline: control"]
 
-    script["Agent script"]
-    illustration["Agent illustration"]
-    scene["Agent scene"]
+    script["Script agent"]
+    illustration["Illustration agent"]
+    scene["Scene agent"]
 
-    pipeline -- "chủ đề" --> script
-    script -- "kịch bản" --> pipeline
-    pipeline -- "ý tưởng hình" --> illustration
+    pipeline -- "topic" --> script
+    script -- "script" --> pipeline
+    pipeline -- "picture idea" --> illustration
     illustration -- "SVG" --> pipeline
-    pipeline -- "cảnh, giọng đọc, SVG" --> scene
-    scene -- "code của cảnh" --> pipeline
+    pipeline -- "scene, voice, SVG" --> scene
+    scene -- "scene code" --> pipeline
 ```
 
-| Agent | Tool của nó | Khi nào dừng |
+| Agent | Its tools | When it stops |
 |---|---|---|
-| `script` | `save_script`: kiểm và lưu kịch bản, trả về các lỗi cần sửa | Lưu được bản không lỗi, hoặc hết 4 lượt |
-| `illustration` | `write_drawing`: ghi SVG ra file. `check_drawing`: kiểm file bằng Chrome, trả lỗi và ảnh. `save_drawing`: chốt file đã qua kiểm | Lưu được, hoặc hết 9 lượt |
-| `scene` | `render_scene`: render thử. `view_frames`: xem ảnh từng beat. `save_scene`: chốt bản đã xem | Lưu được, hoặc hết 10 lượt |
+| `script` | `save_script`: checks and saves the script, and returns the problems to fix | It saves a script with no problems, or it uses all 4 turns |
+| `illustration` | `write_drawing`: writes the SVG to a file. `check_drawing`: checks the file with Chrome, and returns problems and an image. `save_drawing`: accepts a file that passed the check | It saves a drawing, or it uses all 9 turns |
+| `scene` | `render_scene`: makes a test render. `view_frames`: shows one image for each beat. `save_scene`: accepts a version that the model saw | It saves a scene, or it uses all 10 turns |
 
-Cả lệnh dùng chung một giới hạn số lần gọi model (mặc định 150). Tối đa 2 agent và 2 lần render chạy cùng lúc (`ANIMATION_CONCURRENCY`) để chi phí không chạy mất kiểm soát.
+One command has one limit for the number of model calls (default 150). At most 2 agents and 2 renders run at the same time (`ANIMATION_CONCURRENCY`). These limits keep the cost under control.
 
-## 3. Trái tim của hệ thống: dựng một cảnh
+## 3. The core of the system: how a scene is built
 
-Đây là phần đáng hiểu nhất. Model viết một method Python cho cảnh, rồi được **xem kết quả** và sửa.
+This is the most important part. The model writes one Python method for a scene. Then the model **sees the result** and fixes it.
 
 ```mermaid
 sequenceDiagram
@@ -96,71 +96,71 @@ sequenceDiagram
     participant E as SceneEngine
 
     M->>T: render_scene(code)
-    T->>T: kiểm tĩnh code
-    alt code sai ngay từ đầu
-        T-->>M: danh sách lỗi
-    else code hợp lệ
-        T->>E: render riêng cảnh này
-        E-->>T: video, manifest, ảnh cuối mỗi beat
-        T-->>M: danh sách lỗi đo được
+    T->>T: static check of the code
+    alt the code is wrong from the start
+        T-->>M: list of problems
+    else the code is valid
+        T->>E: render only this scene
+        E-->>T: video, manifest, last image of each beat
+        T-->>M: list of measured problems
     end
     M->>T: view_frames()
-    T-->>M: ảnh của từng beat
-    Note over M,E: còn lỗi hoặc nhìn chưa ổn thì sửa code và render lại
+    T-->>M: image of each beat
+    Note over M,E: If a problem remains or the images are not good, edit the code and render again
     M->>T: save_scene()
-    T-->>M: đã lưu, hoặc lý do chưa lưu được
+    T-->>M: saved, or the reason why it is not saved
 ```
 
-Có hai loại kiểm tra bổ sung cho nhau:
+Two types of check work together:
 
-- **Máy đo** (từ `manifest.json`): chữ đè chữ, chữ quá mờ, tràn khỏi vùng an toàn, màn hình trống, hình đứng yên quá 5 giây, animation dài hơn câu đọc.
-- **Model nhìn ảnh**: những thứ máy không đo được, ví dụ hình có đúng ý câu đọc không.
+- **The program measures** (from `manifest.json`): text on top of text, text that is too faint, content outside the safe area, an empty screen, a picture that does not move for more than 5 seconds, an animation that is longer than its sentence.
+- **The model looks at the images**: the things that the program cannot measure, for example whether the picture agrees with the sentence.
 
-`save_scene` chỉ nhận bản đã render, đã xem ảnh, và không nhiều lỗi hơn một bản trước đó. Nếu hết lượt mà chưa lưu, hệ thống lấy bản **ít lỗi nhất**. Các cảnh được dựng song song (tối đa 2 cảnh cùng lúc), sau đó ghép thành một file code và render lại cả video.
+`save_scene` accepts only a version that was rendered, that the model saw, and that has no more problems than an earlier version. If the model uses all turns and saves nothing, the system takes the version with **the fewest problems**. The system builds the scenes in parallel (at most 2 at the same time). Then it joins them into one code file and renders the full video again.
 
-### Vẽ sơ đồ
+### How a diagram is drawn
 
-Agent `illustration` tự vẽ và tự kiểm, không nhờ agent khác:
+The `illustration` agent draws and checks its own work. It does not ask a different agent for help:
 
-1. `write_drawing(svg)` ghi SVG ra một file tạm và trả về đường dẫn.
-2. `check_drawing(path)` kiểm thẻ, thuộc tính và `id` bắt buộc. Qua được thì mở file trong Chrome headless để đo tỉ lệ `viewBox`, phần nhỏ quá hoặc tràn khung, rồi chụp ảnh cho model xem.
-3. `save_drawing(path)` chỉ nhận file đã qua bước 2 mà không còn lỗi.
+1. `write_drawing(svg)` writes the SVG to a temporary file and returns the path.
+2. `check_drawing(path)` checks the necessary tags, attributes, and `id` values. If the file passes, the tool opens it in headless Chrome. It measures the `viewBox` ratio and finds parts that are too small or outside the frame. Then it takes an image for the model.
+3. `save_drawing(path)` accepts only a file that passed step 2 with no problems.
 
-Nếu hết lượt hoặc API lỗi, hệ thống lấy bản qua kiểm gần nhất; không có bản nào thì cảnh được dựng không hình. Hình vẽ xong được giữ trong `runs/<tên>/drawings/` và dùng lại ở lần build sau; muốn vẽ lại thì xóa file đó.
+If the agent uses all turns or the API fails, the system takes the last drawing that passed the check. If there is no such drawing, the system builds the scene without a picture. The system keeps each drawing in `runs/<name>/drawings/` and uses it again in the next build. To draw it again, delete that file.
 
-## 4. Code do model viết thì không được tin
+## 4. Do not trust code that the model writes
 
-Code cảnh là code lạ, nên nó chạy trong một hộp kín.
+The scene code is unknown code. Thus it runs in a closed box.
 
 ```mermaid
 flowchart LR
-    subgraph app["Ứng dụng (tin cậy)"]
+    subgraph app["Application (trusted)"]
         engine["LocalSceneEngine"]
     end
 
-    subgraph box["sandbox-exec của macOS: không có mạng, không đọc được thư mục home"]
+    subgraph box["macOS sandbox-exec: no network, no access to the home folder"]
         direction TB
-        tmp["Thư mục tạm: scene.py, SVG, audio, bản sao của kit"]
+        tmp["Temporary folder: scene.py, SVG, audio, a copy of kit"]
         manim["Manim"]
         tmp --> manim
     end
 
-    engine -- "chép đầu vào" --> tmp
+    engine -- "copies the inputs" --> tmp
     manim -- "video.mp4, manifest.json" --> engine
 ```
 
-Môi trường Python và thư mục font vẫn đọc được. Biến môi trường chỉ gồm vài giá trị tối thiểu, nên khóa API không lọt vào. Quá thời gian thì cả nhóm tiến trình bị dừng.
+The code can still read the Python environment and the font folders. The environment variables contain only a few necessary values. Thus the API key does not go into the box. When the time limit ends, the system stops the full process group.
 
-`kit` là thư viện hình nhỏ viết trên Manim (hộp, chữ, màu, nhịp theo beat). Model viết code bằng `kit`, nhờ vậy các video giữ cùng một phong cách, và chính `kit` ghi lại số đo vào manifest.
+`kit` is a small picture library on top of Manim (boxes, text, colors, beat timing). The model writes code with `kit`. Thus all videos keep the same style, and `kit` records the measurements in the manifest.
 
-## 5. Bản đồ code
+## 5. Map of the code
 
-Mũi tên nghĩa là "dùng".
+An arrow means "uses".
 
 ```mermaid
 flowchart TD
-    caller["script của bạn"] --> container["container.py: nối mọi thứ"]
-    container --> pipeline["pipeline/: thứ tự các bước"]
+    caller["your script"] --> container["container.py: connects all parts"]
+    container --> pipeline["pipeline/: order of the steps"]
 
     pipeline --> agents["agents/: script, illustration, scene"]
     pipeline --> iscene["SceneEngine"]
@@ -168,83 +168,83 @@ flowchart TD
     pipeline --> istorage["FileStorage"]
     agents --> iscene
 
-    iscene -. "bản chạy: LocalSceneEngine" .-> manim["Manim + kit"]
-    ivoice -. "bản chạy: MacSayVoice" .-> say["lệnh say"]
-    istorage -. "bản chạy: LocalStorage" .-> disk["thư mục runs/"]
+    iscene -. "implementation: LocalSceneEngine" .-> manim["Manim + kit"]
+    ivoice -. "implementation: MacSayVoice" .-> say["say command"]
+    istorage -. "implementation: LocalStorage" .-> disk["runs/ folder"]
 ```
 
-Ba interface (`SceneEngine`, `Voice`, `FileStorage`) là chỗ để thay thế sau này: render trên container, giọng TTS khác, lưu lên cloud. Chỉ `container.py` biết đang dùng bản cài đặt nào.
+You can replace each of the three interfaces (`SceneEngine`, `Voice`, `FileStorage`) later: render in a container, use a different TTS voice, or save to the cloud. Only `container.py` knows which implementation is in use.
 
-| Thư mục trong `animation/` | Trách nhiệm |
+| Folder in `animation/` | Responsibility |
 |---|---|
-| `pipeline/` | Ba pipeline, mỗi cái một thư mục (`script/`, `build/`, `render/`) gồm `models.py` và `services.py`; chỉ `build` được dùng `render`. Đọc ghi file của một run nằm ở `repositories.py` |
-| `agents/` | Ba agent. Mỗi agent một thư mục, phần dùng chung nằm ở gốc (`runner.py`, `tool_errors.py`) |
-| `browser/` | Chrome headless |
-| `templating/` | Đọc và điền template Jinja2 |
-| `scene/` | Engine render và hợp đồng dữ liệu với code sinh ra (`contract.py`) |
-| `kit/` | Thư viện hình mà code sinh ra được dùng |
-| `voice/` | Chữ thành tiếng |
-| `storages/` | Lưu file theo key |
+| `pipeline/` | Three pipelines, one folder each (`script/`, `build/`, `render/`) with `models.py` and `services.py`. Only `build` can use `render`. `repositories.py` reads and writes the files of a run |
+| `agents/` | Three agents. Each agent has one folder. The shared code is at the top level (`runner.py`, `tool_errors.py`) |
+| `browser/` | Headless Chrome |
+| `templating/` | Reads and fills Jinja2 templates |
+| `scene/` | Render engine and the data contract with the generated code (`contract.py`) |
+| `kit/` | Picture library that the generated code can use |
+| `voice/` | Text to speech |
+| `storages/` | Saves files by key |
 
-Bên trong mỗi agent, tên file luôn giống nhau:
+In each agent folder, the file names are always the same:
 
-| File | Chứa gì |
+| File | Contents |
 |---|---|
-| `factories.py` | Khai báo agent: chỉ dẫn, tool, cài đặt |
-| `tools.py` | Hàm model được gọi, gom trong một danh sách `*_TOOLS` |
-| `prompts.py` | Điền prompt từ `templates/` |
-| `runner.py` | Run service: khởi chạy agent. Đặt tên theo việc nó làm (`ScriptWriter`, `Illustrator`, `SceneWriter`) |
-| `services.py` | Tùy chọn: chỉ thêm khi logic của tool đủ phức tạp. Hiện chưa agent nào cần |
-| `context.py` | Trạng thái của một lần chạy |
-| `models.py` | Kiểu dữ liệu và luật kiểm tra |
-| `templates/` | Prompt (Jinja2) |
+| `factories.py` | Declares the agent: instructions, tools, settings |
+| `tools.py` | The functions that the model can call, collected in one `*_TOOLS` list |
+| `prompts.py` | Fills the prompts from `templates/` |
+| `runner.py` | Run service that starts the agent. Its name tells what it does (`ScriptWriter`, `Illustrator`, `SceneWriter`) |
+| `services.py` | Optional. Add it only when the logic of a tool is complex. No agent needs it now |
+| `context.py` | State of one run |
+| `models.py` | Data types and check rules |
+| `templates/` | Prompts (Jinja2) |
 
-Các ranh giới giữa module được kiểm tự động bằng `uv run lint-imports`.
+`uv run lint-imports` checks the boundaries between modules.
 
-## 6. Một run để lại gì
+## 6. What a run keeps
 
 ```
 runs/speculative-decoding/
-  script.yaml        kịch bản, sửa tay được
-  script.md          cùng nội dung, dễ đọc
-  scene.py           code Manim đã sinh
-  beats.json         lời đọc và thời lượng từng beat
-  art/  audio/       sơ đồ SVG và giọng đọc
-  drawings/          sơ đồ đã vẽ, để build lại không phải trả tiền
-  video.mp4          kết quả
+  script.yaml        the script, you can edit it
+  script.md          the same content, easy to read
+  scene.py           the generated Manim code
+  beats.json         the spoken text and length of each beat
+  art/  audio/       SVG diagrams and voice
+  drawings/          saved drawings, so a new build does not pay for them again
+  video.mp4          the result
   subtitles.srt
-  manifest.json      số đo của bản render
-  usage.jsonl        số token của từng lần gọi model
+  manifest.json      measurements of the render
+  usage.jsonl        token count of each model call
 ```
 
-Vì `scene.py`, `beats.json`, `art/` và `audio/` được giữ lại, bạn render lại được **không tốn tiền model**:
+The system keeps `scene.py`, `beats.json`, `art/`, and `audio/`. Thus you can render again **with no model cost**:
 
 ```python
 source = await container.source(Path("runs/speculative-decoding")).get()
 await container.render_pipeline.render("speculative-decoding", source, settings.final_frame)
 ```
 
-## 7. Muốn đổi thì sửa ở đâu
+## 7. Where to make a change
 
-| Muốn đổi | Sửa |
+| To change | Edit |
 |---|---|
-| Cách kể chuyện, độ dài | [agents/script/templates/write.txt.j2](../animation/agents/script/templates/write.txt.j2) |
-| Phong cách sơ đồ | [agents/illustration/templates/draw.txt.j2](../animation/agents/illustration/templates/draw.txt.j2) |
-| Cách dàn cảnh, chuyển động | [agents/scene/templates/write.txt.j2](../animation/agents/scene/templates/write.txt.j2) |
-| Màu, font, hình có sẵn | [kit/](../animation/kit/) |
-| Luật kiểm hình | [scene/contract.py](../animation/scene/contract.py) |
-| Model, giọng đọc, giới hạn, đường dẫn và cờ Chrome | `.env`, xem [settings.py](../animation/settings.py) |
-| Thêm giọng đọc hay engine mới | Viết class theo interface, đăng ký ở [container.py](../animation/container.py) |
+| Story and length | [agents/script/templates/write.txt.j2](../animation/agents/script/templates/write.txt.j2) |
+| Diagram style | [agents/illustration/templates/draw.txt.j2](../animation/agents/illustration/templates/draw.txt.j2) |
+| Scene layout and movement | [agents/scene/templates/write.txt.j2](../animation/agents/scene/templates/write.txt.j2) |
+| Colors, fonts, ready-made shapes | [kit/](../animation/kit/) |
+| Picture check rules | [scene/contract.py](../animation/scene/contract.py) |
+| Model, voice, limits, Chrome path and flags | `.env`, see [settings.py](../animation/settings.py) |
+| A new voice or engine | Write a class for the interface and register it in [container.py](../animation/container.py) |
 
-## 8. Giới hạn hiện tại
+## 8. Current limits
 
-- **Chỉ chạy trên macOS**, vì dùng `sandbox-exec` và lệnh `say`.
-- **Cần Chrome hoặc Chromium** để vẽ sơ đồ. Đặt `CHROME_PATH` nếu cài ở chỗ lạ.
-- **Một cảnh không render được thì cả lệnh `build` thất bại.** Code đã sinh vẫn được lưu nhưng thiếu cảnh đó, và chạy lại sẽ trả tiền cho tất cả các cảnh.
-- **Lỗi của máy** (thiếu sandbox, Chrome hỏng) làm dừng cả lệnh. Model chỉ nhận những lỗi nó tự sửa được.
-- **`save_scene` chặn bản có nhiều lỗi đo được hơn bản trước**, nên một lần sửa thuần về thẩm mỹ có thể bị từ chối.
-- **Không vẽ được sơ đồ** thì cảnh vẫn dựng nhưng thiếu hình; `build` in cảnh báo.
-- **Sandbox chưa kín hẳn:** một tiến trình con tự tách nhóm có thể sống sót sau khi render bị dừng.
-- **Chưa có pytest.** Việc kiểm hiện nay là `ruff`, `ty`, `lint-imports` và xem video.
+- **It runs only on macOS**, because it uses `sandbox-exec` and the `say` command.
+- **It needs Chrome or Chromium** to draw the diagrams. If Chrome is in an unusual location, set `CHROME_PATH`.
+- **If one scene cannot render, the full `build` command fails.** The system saves the generated code without that scene. A new run pays for all scenes again.
+- **A machine error** (no sandbox, broken Chrome) stops the full command. The model gets only the errors that it can fix.
+- **`save_scene` rejects a version with more measured problems than an earlier version.** Thus it can reject a change that only makes the scene look better.
+- **If a diagram cannot be drawn**, the system builds the scene without the picture. `build` prints a warning.
+- **The sandbox is not fully closed:** a child process that leaves its process group can continue after the render stops.
+- **There is no pytest yet.** The current checks are `ruff`, `ty`, `lint-imports`, and a person who watches the video.
 
-Chi phí tham khảo cho phần vẽ và dựng cảnh, đo trên 5 video dài khoảng 100 giây: 14–25 lần gọi model, khoảng 100–145 nghìn token đầu vào và 13–19 nghìn token đầu ra mỗi video.
+Reference cost for drawings and scenes, measured on 5 videos of about 100 seconds: 14–25 model calls, about 100–145 thousand input tokens, and 13–19 thousand output tokens for each video.
