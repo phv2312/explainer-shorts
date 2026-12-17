@@ -1,0 +1,11 @@
+import numpy as np
+from manim import *
+
+from animation.kit import *
+
+
+class Video(Short):
+{% for code in codes %}
+{{ code | indent(4, true) }}
+
+{% endfor %}

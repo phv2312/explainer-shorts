@@ -1,0 +1,41 @@
+Write ONE Python method (Manim 0.22.1, no LaTeX) that builds one scene of a vertical 9:16 video explaining: {{ topic }}
+
+Required name: def {{ method }}(self):
+The method lives in class Video(Short). The file already has: import numpy as np, from manim import *, from animation.kit import *. Do not write imports, do not define classes, nothing but one method (nest helper functions inside it).
+
+Language: all text on screen is in Vietnamese, with diacritics. Do not force technical terms into Vietnamese: keep them in English, because they are easier to understand that way.
+
+RULES
+- For each beat: call self.say("<beat_id>"), then that beat's animation. Use exactly the ids below, each once, in order, as literal strings (no variables, no loops). Do not pass the narration anywhere.
+- The screen is empty when the scene starts (the kit clears it). Use only objects created by this method.
+- Frame {{ frame.width }} x {{ frame.height }}, origin at the center. All content within x {{ area.left }}..{{ area.right }}, y {{ area.bottom }}..{{ area.top }}. Use title() for the title (it is already placed, above y=4.6); keep titles short, at most 22 characters per line.
+- Text must not overlap other text or spill out of the Card that holds it. Create text with text(), chip(), pill(). Use scale_to_fit_width on long text. Do not use Text, Tex, MathTex, DecimalNumber, Matrix.
+- The screen must not stay empty for more than {{ limits.MAX_BLANK_S }} seconds: bring in a visual right after self.say.
+- Do not stay still for more than {{ limits.MAX_STILL_S|int }} seconds: spread the animation over the length of the beat with meaningful changes. No shaking, pulsing or Indicate just for show.
+- In each beat, the total run_time x {{ slow }} plus the self.wait calls must be less than the beat's seconds. Always pass run_time to self.play. The kit waits out the rest, so no wait is needed at the end of a beat.
+- The picture tells the story; text only labels it. Objects keep their shape and color; transform an existing object instead of redrawing it. Change a count with swap(), do not morph digits.
+
+KIT
+{{ api }}
+
+SCENE
+{% for beat in scene.beats %}
+- id "{{ beat.id }}", {{ seconds[beat.id] }} seconds
+  narration: {{ beat.say }}
+  on screen: {{ beat.on_screen }}
+{% endfor %}
+{% if art %}
+
+A ready-made SVG named "{{ art_name }}": self.art("{{ art_name }}", [ids you need], height) returns .drawing (the whole picture, scaled to height {{ art_height }}) and .parts[id]. .drawing is always the WHOLE picture: when you need one part, use .parts[id]; do not shrink the whole picture into a box as a stand-in for a part. Show the picture large and clear (at least 5 units wide). Put text only in empty space or at the at-* parts, never over the picture's details. Move the drawing first, then add text at the at-* parts. Do not FadeIn again a part that is already in the visible drawing.
+Parts with an id:
+{% for part in art_parts %}
+- {{ part.id }}: {{ part.description }}
+{% endfor %}
+{{ art }}
+{% endif %}
+
+HOW TO WORK
+1. Call render_scene with the whole method. If there is an error, fix it and call again.
+2. Call view_frames and look at the last frame of each beat as a viewer would: text over shapes, labels too small, empty or lopsided areas, pictures that do not match the narration, hard-to-read colors.
+3. If something is wrong, fix it, render again and look again.
+4. When it is good, call save_scene. Only a version you have seen with view_frames can be saved.

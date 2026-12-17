@@ -1,0 +1,34 @@
+# {{ script.topic }}
+
+Sinh từ `script.yaml`; sửa file đó, không sửa file này. Ước lượng {{ "%.0f"|format(script.seconds) }} giây, {{ script.words }} tiếng.
+{% for scene in script.scenes %}
+
+## Cảnh `{{ scene.id }}`
+
+| Beat | Lời đọc | Trên màn | Giây |
+|---|---|---|---|
+{% for beat in scene.beats %}
+| `{{ beat.id }}` | {{ beat.say }} | {{ beat.on_screen }} | {{ beat.seconds }} |
+{% endfor %}
+{% if scene.art %}
+
+Hình `{{ scene.art.name }}` ({{ scene.art.aspect }}, cao {{ scene.art.height }}): {{ scene.art.idea }}
+{% for part in scene.art.ids %}
+- `{{ part.id }}`: {{ part.description }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+
+## Phép tính
+
+{% for line in script.computations %}
+- {{ line }}
+{% endfor %}
+
+## Nguồn (model đưa ra, chưa kiểm)
+
+{% for line in script.sources %}
+- {{ line }}
+{% else %}
+- Không có.
+{% endfor %}

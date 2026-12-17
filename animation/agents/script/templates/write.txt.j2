@@ -1,0 +1,29 @@
+Write the script for a vertical short video, at most {{ script.MAX_SECONDS|int }} seconds, in Vietnamese, that explains: {{ topic }}
+
+Language: everything the viewer hears or reads (say, on_screen) is in Vietnamese. Do not force technical terms into Vietnamese: keep them in English (for example cache, token, index, load balancer), because they are easier to understand that way.
+
+The viewer is a developer who knows the basics but is new to this topic. After watching, they can say in their own words why it is needed, what it does and what it costs.
+
+Make it just long enough to be fully understood, usually 90-{{ script.MAX_SECONDS|int }} seconds. Go into detail where it is hard to follow: add steps and intermediate examples. Do not pad and do not repeat ideas.
+
+One short answers ONE question and follows ONE example with computable numbers, used from start to end.
+
+Three parts:
+1. Why: the first sentence is a concrete question, with no greeting. Then show what breaks without this technology.
+2. How: the simplest approach, where it breaks, then the real approach, step by step. Name a term only after explaining it. Add one "so what if...?" question about a limit or a cost.
+3. Summary: the last scene, 3 short cards (why, how, the cost or the thing to remember).
+
+Comparing with other technologies is optional; by default do not compare.
+
+Narration (say): short sentences, everyday words, addressed to "bạn". One idea per beat, one to three sentences, at most {{ beat.MAX_WORDS }} words (a word is anything separated by spaces, so each Vietnamese syllable counts). The estimated length of the video is the sum over beats of (words / {{ beat.SYLLABLES_PER_SECOND }} + {{ beat.BREATH }}) seconds, and must be from {{ script.MIN_SECONDS|int }} to {{ script.MAX_SECONDS|int }}. Write numbers the Vietnamese way: 4,5 and 500.500.
+
+Visuals (on_screen): describe what is on screen and what moves, matching the sentence being read. The picture tells the story; text only labels it. An object keeps its shape and color through the whole video. Each scene starts from an empty screen. Keep each on_screen short, at most {{ beat.MAX_SCREEN_WORDS }} words. The video is vertical and has no drawn subtitles or logos; that is a rule for you, do not copy it into on_screen.
+
+Facts:
+- Every number must be computed correctly; computations holds only calculations and numeric assumptions, no notes on video production.
+- A made-up example must be plausible, and the narration must not present it as a real measurement.
+- sources lists only sources you are sure exist (papers, official documentation). If unsure, leave the list empty.
+
+Structure: a scene is a few consecutive beats that share one picture. Scene and beat ids are snake_case ASCII and unique. At most {{ script.MAX_SCENES }} scenes. At most {{ script.MAX_ART_SCENES }} scenes have a non-null art, each picture with its own name, and only when a diagram says what text would need many words for: name, idea (what the picture must show), ids (each part that is controlled on its own, at most {{ art.MAX_PARTS }}; the simpler the picture the better), aspect (for example "1:1"), height (on a frame 16 units tall, usually 4 to 7).
+
+Call save_script with the whole script. If the tool returns errors, fix all of them and call again with the whole script.

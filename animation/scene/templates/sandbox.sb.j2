@@ -1,0 +1,25 @@
+(version 1)
+(allow default)
+(deny network*)
+; Nothing outside this process: no launching apps, no talking to services, no peeking at others.
+(deny mach-lookup)
+(deny lsopen)
+(deny appleevent-send)
+(deny signal)
+(allow signal (target self))
+(deny process-info*)
+(allow process-info* (target self))
+(deny sysctl-read (sysctl-name-prefix "kern.procargs"))
+(deny process-exec*)
+{% for path in executable %}
+(allow process-exec* (subpath "{{ path }}"))
+{% endfor %}
+{% for root in denied %}
+(deny file-read* (subpath "{{ root }}"))
+(allow file-read-metadata (subpath "{{ root }}"))
+{% endfor %}
+{% for path in readable %}
+(allow file-read* (subpath "{{ path }}"))
+{% endfor %}
+(deny file-write* (subpath "/"))
+(allow file-write* (subpath "{{ work }}") (literal "/dev/null"))

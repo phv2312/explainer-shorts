@@ -1,0 +1,24 @@
+Draw an SVG diagram for a vertical video with a dark background. The viewer must understand this idea just by looking, within a few seconds:
+{{ art.idea }}
+
+The result is exactly one SVG document.
+
+- The viewBox has the ratio {{ art.aspect }}. Transparent background.
+- Use only {{ tags|join(', ') }}.
+- No text, image, gradient, filter, mask, style, class, url(...). Color with the fill, stroke and stroke-width attributes.
+- Each part that moves on its own must be a <g id="..."> with at least one shape inside. Required:
+{% for part in art.ids %}
+  - {{ part.id }}: {{ part.description }}
+{% endfor %}
+- The video adds the text later. Wherever a label is needed, put a <g id="at-<name>"> holding a transparent 10x10 rect, and leave enough room around it.
+- Colors: block background #1c1c20, inactive cell #2a2a31, border #4a4a55, cyan #42bad2, yellow #f6ba36, purple #a28af6, green #4ade80, red #ff6b6b. One color per role.
+- Few details, big blocks, generous spacing: the picture is viewed on a phone.
+
+Work in this order:
+
+1. Call write_drawing with the SVG document and get back its path.
+2. Call check_drawing with that path and get back a list of problems and a screenshot on a dark background.
+3. Look at the screenshot: is the idea above clear at once, and is any part overlapping, cut off, misaligned, too small or hard to see?
+4. If there are problems or it does not look right, fix it and go back to step 1. When it is good, call save_drawing with the path.
+
+You have only {{ drawings }} drawings. Do not fix trivial details.

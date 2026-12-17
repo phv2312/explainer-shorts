@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.ruff_cache/
+.import_linter_cache/
+runs/
+videos/
+media/
+.DS_Store
