@@ -2,6 +2,14 @@
 
 Turn a topic into a short vertical explainer video, with a voice and subtitles. The videos are in Vietnamese.
 
+## Examples
+
+12-second excerpts from generated videos, without sound.
+
+| Consistent hashing | KV cache | Load balancer | LoRA | Speculative decoding |
+|---|---|---|---|---|
+| <img src="examples/gifs/consistent-hashing.gif" width="180" alt="Consistent hashing"> | <img src="examples/gifs/kv-cache.gif" width="180" alt="KV cache"> | <img src="examples/gifs/load-balancer.gif" width="180" alt="Load balancer"> | <img src="examples/gifs/lora.gif" width="180" alt="LoRA"> | <img src="examples/gifs/speculative-decoding.gif" width="180" alt="Speculative decoding"> |
+
 ## Needs
 
 - macOS (`sandbox-exec` and `say`)
